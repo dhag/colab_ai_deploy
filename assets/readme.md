@@ -1,1 +1,12 @@
+# Colab実習の教材ファイル
 
+各課題のフォルダに、教材の目的、ファイルの内容、取得・利用方法を記載している。
+
+- [ai_01_01 ネコとライオンの推論](ai_01_01/readme.md)
+- [ai_12_03_02B Style-Bert-VITS2による音声合成](ai_12_03_02B/readme.md)
+- [ai_12_03_03 Unityでリップシンクを再生する](ai_12_03_03/readme.md)
+- [ai_12_99_01 Pix2Textで数式画像を認識する](ai_12_99_01/readme.md)
+- [ai_12_99_03 顔の登録と照合を試す](ai_12_99_03/readme.md)
+- [ai_13_03 LoRAを学習する](ai_13_03/readme.md)
+- [ai_14_01_01 Transformerで感情を4分類する](ai_14_01_01/readme.md)
+- [ai_14_02_01 Vision Transformerで画像を分類する](ai_14_02_01/readme.md)
