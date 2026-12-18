@@ -2,12 +2,10 @@
 
 ## 目的
 
-学習済みの分類モデルをColabで読み込み、ネコとライオンの判定を試す。
+体重（kg）と体長（cm）を入力し、学習済みモデルでネコかライオンかを推定する。
 
 ## 内容
 
-- [ai_01_01_mlp_pipeline_model.onnx](ai_01_01_mlp_pipeline_model.onnx)
-
-ONNX形式のモデルである。Colabでは `mlp_pipeline_model.onnx` として保存し、後続の推論セルで読み込む。
+- [ai_01_01_mlp_pipeline_model.onnx](ai_01_01_mlp_pipeline_model.onnx) は、体重と体長を使う分類モデルである。Colabでは `mlp_pipeline_model.onnx` として保存し、後続の推論セルで読み込む。
 
 [実習ノートブック](../../ai_01_01_cat_and_lion.ipynb)
