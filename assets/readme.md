@@ -11,6 +11,7 @@
 - [ai_12_03_02B Style-Bert-VITS2による音声合成](ai_12_03_02B/readme.md)
 - [ai_12_03_03 Unityでリップシンクを再生する](ai_12_03_03/readme.md)
 - [ai_12_04_00 プロンプトエンジニアリングと人工知能によるプログラミング](ai_12_04_00/readme.md)
+- [ai_12_04_03 LoRAで会話AIを追加学習](ai_12_04_03/readme.md)
 - [ai_12_99_01 Pix2Textで数式画像を認識する](ai_12_99_01/readme.md)
 - [ai_12_99_03 顔の登録と照合を試す](ai_12_99_03/readme.md)
 - [ai_13_03 LoRAを学習する](ai_13_03/readme.md)
