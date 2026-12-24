@@ -14,7 +14,7 @@ ZIPには次のファイルが入っている。
 |---|---|
 | `mnist.xlsx` | 手書き数字1,000枚。`Sheet1` は画像（1枚につき28行×28列の明るさ）、`Sheet2` は正解。どちらも1列目は、何の数字か |
 | `hyperparameters.xlsx` | 学習の設定。`learning_rate` などを変えられる |
-| `main.py` | 学習と予測を行うプログラム |
+| `main.py` | 学習と予測を行うプログラム。CNNと学習の部分に説明のコメントが付いている |
 | `hag/` | エクセルから設定とデータを読むローダー |
 | `MNISTtoExcelConverter.py` | MNISTから `mnist.xlsx` の形のデータを作るプログラム |
 | `requirements.txt` | 使うライブラリの一覧 |
