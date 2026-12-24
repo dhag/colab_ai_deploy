@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ポーズ制御宇宙船ゲーム</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8/dist/teachablemachine-pose.min.js"></script>
+    <style>
+        body { font-family: sans-serif; line-height: 1.7; max-width: 840px; margin: 0 auto; padding: 16px; }
+        h1 { font-size: 1.5rem; }
+        h2 { font-size: 1.1rem; margin: 0 0 4px; }
+        details { border: 1px solid #999; border-radius: 4px; padding: 8px 16px; margin-bottom: 16px; }
+        summary { cursor: pointer; font-weight: bold; }
+        details h2 { margin-top: 12px; }
+        ol, ul { margin: 0; padding-left: 1.5em; }
+        #model-id { width: 100%; box-sizing: border-box; font-size: 1rem; padding: 6px; }
+        #start { font-size: 1rem; padding: 6px 24px; margin-top: 8px; }
+        #message { min-height: 1.7em; margin: 8px 0; font-weight: bold; }
+        #message.error { color: #b00020; }
+        #screens { display: flex; flex-wrap: wrap; gap: 16px; }
+        canvas { border: 1px solid #000; max-width: 100%; box-sizing: border-box; }
+        #label-container { white-space: pre-line; }
+    </style>
+</head>
+<body>
+    <h1>ポーズ制御宇宙船ゲーム</h1>
+
+    <details open>
+        <summary>使い方</summary>
+        <h2>1. ポーズのモデルを作る</h2>
+        <ol>
+            <li><a href="https://teachablemachine.withgoogle.com/" target="_blank" rel="noopener">Teachable Machine</a> を開き、「ポーズ プロジェクト」を選ぶ。</li>
+            <li>1番目のクラスに「上へ動かすポーズ」、2番目のクラスに「下へ動かすポーズ」を録画する。</li>
+            <li>3番目のクラスを追加し、「何もしない姿勢」を録画する（なくても動くが、宇宙船を止めやすくなる）。</li>
+            <li>「モデルをトレーニングする」を押す。</li>
+            <li>「モデルをエクスポートする」から「モデルをアップロード」を押し、表示された「共有可能なリンク」をコピーする。</li>
+        </ol>
+        <h2>2. 遊ぶ</h2>
+        <ol>
+            <li>コピーしたリンクを、下の「モデルID」の欄に貼り付ける。</li>
+            <li>「スタート」を押し、カメラの使用を許可する。</li>
+            <li>ポーズで青い宇宙船を上下に動かし、灰色の小惑星をよける。</li>
+            <li>当たるとゲームオーバー。よけ続けた秒数がスコアになる。</li>
+        </ol>
+    </details>
+
+    <label for="model-id">モデルID（共有可能なリンクをそのまま貼り付けてもよい）</label>
+    <input type="text" id="model-id" autocomplete="off" spellcheck="false"
+           placeholder="https://teachablemachine.withgoogle.com/models/xxxxxxxxx/">
+    <button type="button" id="start">スタート</button>
+    <div id="message" role="status"></div>
+
+    <div id="screens">
+        <div>
+            <h2>ゲーム</h2>
+            <canvas id="canvas" width="400" height="400"></canvas>
+        </div>
+        <div>
+            <h2>カメラ</h2>
+            <canvas id="camera" width="400" height="400"></canvas>
+            <div id="label-container"></div>
+        </div>
+    </div>
+
+    <script>
+        const MODEL_BASE = "https://teachablemachine.withgoogle.com/models/";
+        const STORAGE_KEY = "pose-spaceship-model-id";
+        const SIZE = 400;            // ゲーム画面とカメラ画像の一辺
+        const THRESHOLD = 0.8;       // この確率を超えたらポーズと判定する
+        const SHIP = {
+            x: 45, speed: 5, half: 16,   // x: 機体の中心、half: 高さの半分
+            // 機体の輪郭（中心からの座標、右が前）。描画と当たり判定の両方に使う。
+            hull: [[30, 0], [12, -7], [-6, -8], [-18, -16], [-22, -16], [-18, 0],
+                   [-22, 16], [-18, 16], [-6, 8], [12, 7]]
+        };
+        const ASTEROID = { minRadius: 10, maxRadius: 18, speed: 5, rate: 0.02 };
+        const STARS = Array.from({ length: 60 }, () => ({
+            x: Math.random() * SIZE, y: Math.random() * SIZE, size: 0.5 + Math.random() * 1.5
+        }));
+
+        const idInput = document.getElementById("model-id");
+        const startButton = document.getElementById("start");
+        const messageArea = document.getElementById("message");
+        const labelContainer = document.getElementById("label-container");
+        const ctx = document.getElementById("canvas").getContext("2d");
+        const cameraCtx = document.getElementById("camera").getContext("2d");
+
+        let model = null, loadedId = null, webcam = null;
+        let state = "idle";          // idle → loading → playing → over
+        let looping = false;         // メインループは常に1本だけ動かす
+        let spaceshipY, asteroids, startTime, score;
+
+        // 前回使ったモデルIDを復元する。
+        try { idInput.value = localStorage.getItem(STORAGE_KEY) || ""; } catch (e) { /* 保存できない環境では無視 */ }
+
+        startButton.addEventListener("click", start);
+        resetGame();
+        drawGame();
+
+        function showMessage(text, isError = false) {
+            messageArea.textContent = text;
+            messageArea.classList.toggle("error", isError);
+        }
+
+        function setState(next) {
+            state = next;
+            const busy = state === "loading" || state === "playing";
+            startButton.disabled = busy;
+            idInput.disabled = busy;
+            startButton.textContent = state === "over" ? "もう一度" : "スタート";
+        }
+
+        // リンク全体でもIDだけでも受け付ける。読み取れなければ null。
+        function parseModelId(text) {
+            const value = text.trim();
+            const match = value.match(/\/models\/([\w-]+)/) || value.match(/^([\w-]+)$/);
+            return match ? match[1] : null;
+        }
+
+        async function start() {
+            const id = parseModelId(idInput.value);
+            if (!id) {
+                showMessage("モデルIDを入力してください。「使い方」の1で作った共有可能なリンクを貼り付けます。", true);
+                idInput.focus();
+                return;
+            }
+            setState("loading");
+            try {
+                await loadModel(id);
+                await openCamera();
+            } catch (e) {
+                console.error(e);
+                showMessage(e.message, true);
+                setState("idle");
+                return;
+            }
+            resetGame();
+            setState("playing");
+            if (!looping) {
+                looping = true;
+                window.requestAnimationFrame(loop);
+            }
+        }
+
+        async function loadModel(id) {
+            if (id === loadedId) return;
+            if (typeof tmPose === "undefined") {
+                throw new Error("必要なライブラリを読み込めませんでした。インターネット接続を確認し、ページを再読み込みしてください。");
+            }
+            showMessage("モデルを読み込んでいます…");
+            let loaded;
+            try {
+                const url = MODEL_BASE + id + "/";
+                loaded = await tmPose.load(url + "model.json", url + "metadata.json");
+            } catch (e) {
+                console.error(e);
+                throw new Error("モデルを読み込めませんでした。モデルIDが正しいか、ポーズのモデルか、インターネットにつながっているかを確認してください。");
+            }
+            if (loaded.getTotalClasses() < 2) {
+                throw new Error("このモデルにはクラスが1つしかありません。「上」と「下」の2つ以上のクラスで作り直してください。");
+            }
+            model = loaded;
+            loadedId = id;
+            try { localStorage.setItem(STORAGE_KEY, id); } catch (e) { /* 保存できない環境では無視 */ }
+        }
+
+        async function openCamera() {
+            if (webcam) return;
+            showMessage("カメラを準備しています。許可を求められたら「許可」を押してください。");
+            try {
+                const cam = new tmPose.Webcam(SIZE, SIZE, true);   // true: 左右反転（鏡と同じ向き）
+                await cam.setup();
+                await cam.play();
+                webcam = cam;
+            } catch (e) {
+                console.error(e);
+                throw new Error("カメラを使えませんでした。カメラの接続と、ブラウザのカメラ許可を確認してください。");
+            }
+        }
+
+        function resetGame() {
+            spaceshipY = SIZE / 2;
+            asteroids = [];
+            score = 0;
+            startTime = performance.now();
+        }
+
+        // メインループ。ゲームオーバー後もカメラと認識結果は動かし続ける。
+        async function loop() {
+            try {
+                webcam.update();
+                const prediction = await predict();
+                if (state === "playing") {
+                    moveSpaceship(prediction);
+                    updateGame();
+                }
+                drawGame();
+            } catch (e) {
+                console.error(e);
+                looping = false;
+                showMessage("ポーズの認識中に問題が起きました。もう一度「スタート」を押してください。", true);
+                setState("idle");
+                return;
+            }
+            window.requestAnimationFrame(loop);
+        }
+
+        async function predict() {
+            const { pose, posenetOutput } = await model.estimatePose(webcam.canvas);
+            const prediction = await model.predict(posenetOutput);
+
+            // カメラ映像と骨格。
+            cameraCtx.drawImage(webcam.canvas, 0, 0, SIZE, SIZE);
+            if (pose) {
+                tmPose.drawKeypoints(pose.keypoints, 0.5, cameraCtx);
+                tmPose.drawSkeleton(pose.keypoints, 0.5, cameraCtx);
+            }
+
+            // 認識結果。
+            const roles = ["↑ 上へ　", "↓ 下へ　"];
+            labelContainer.textContent = prediction
+                .map((p, i) => (roles[i] || "－ 停止　") + p.className + ": " + p.probability.toFixed(2))
+                .join("\n");
+            return prediction;
+        }
+
+        function moveSpaceship(prediction) {
+            if (prediction[0].probability > THRESHOLD) {
+                spaceshipY -= SHIP.speed;
+            } else if (prediction[1].probability > THRESHOLD) {
+                spaceshipY += SHIP.speed;
+            }
+            // spaceshipY は機体の中心。機体全体が画面に収まる範囲に制限する。
+            spaceshipY = Math.max(SHIP.half, Math.min(SIZE - SHIP.half, spaceshipY));
+        }
+
+        function updateGame() {
+            if (Math.random() < ASTEROID.rate) {
+                asteroids.push(createAsteroid());
+            }
+            asteroids.forEach(a => { a.x -= ASTEROID.speed; a.angle += a.spin; });
+            asteroids = asteroids.filter(a => a.x > -a.radius);
+            STARS.forEach(s => { s.x = (s.x - s.size + SIZE) % SIZE; });   // 大きい星ほど速く流す
+
+            score = (performance.now() - startTime) / 1000;
+            if (asteroids.some(hitsSpaceship)) {
+                setState("over");
+                showMessage("ゲームオーバー！ 記録は " + score.toFixed(1) + " 秒です。「もう一度」で再挑戦できます。");
+            } else {
+                showMessage("プレイ中： " + score.toFixed(1) + " 秒");
+            }
+        }
+
+        // 大きさ・でこぼこ・回転が1個ずつ違う小惑星を作る。x, y は中心。
+        function createAsteroid() {
+            const radius = ASTEROID.minRadius + Math.random() * (ASTEROID.maxRadius - ASTEROID.minRadius);
+            const corners = 11;
+            return {
+                x: SIZE + radius,
+                y: radius + Math.random() * (SIZE - radius * 2),
+                radius,
+                angle: Math.random() * Math.PI * 2,
+                spin: (Math.random() - 0.5) * 0.1,
+                points: Array.from({ length: corners }, (_, i) => {
+                    const t = i / corners * Math.PI * 2;
+                    const d = radius * (0.8 + Math.random() * 0.2);
+                    return [Math.cos(t) * d, Math.sin(t) * d];
+                })
+            };
+        }
+
+        // 当たり判定。小惑星を円とみなし、機体の輪郭に触れているかを調べる。
+        function hitsSpaceship(a) {
+            const px = a.x - SHIP.x, py = a.y - spaceshipY;
+            const radius = a.radius * 0.9;   // でこぼこの平均的な半径
+            let inside = false;
+            for (let i = 0; i < SHIP.hull.length; i++) {
+                const [x1, y1] = SHIP.hull[i];
+                const [x2, y2] = SHIP.hull[(i + 1) % SHIP.hull.length];
+                const dx = x2 - x1, dy = y2 - y1;
+                // 輪郭の各辺までの距離。
+                const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy)));
+                if (Math.hypot(px - x1 - t * dx, py - y1 - t * dy) < radius) return true;
+                // 中心が輪郭の内側にあるか。
+                if ((y1 > py) !== (y2 > py) && px < x1 + (py - y1) * dx / dy) inside = !inside;
+            }
+            return inside;
+        }
+
+        function fillPolygon(points, fill, stroke) {
+            ctx.beginPath();
+            points.forEach(([x, y]) => ctx.lineTo(x, y));
+            ctx.closePath();
+            ctx.fillStyle = fill;
+            ctx.fill();
+            if (stroke) {
+                ctx.strokeStyle = stroke;
+                ctx.lineWidth = 1.5;
+                ctx.lineJoin = "round";
+                ctx.stroke();
+            }
+        }
+
+        function fillEllipse(x, y, rx, ry, fill) {
+            ctx.beginPath();
+            ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+            ctx.fillStyle = fill;
+            ctx.fill();
+        }
+
+        function drawSpaceship() {
+            ctx.save();
+            ctx.translate(SHIP.x, spaceshipY);
+            if (state === "playing") {   // 噴射の炎
+                const length = 10 + Math.random() * 8;
+                fillPolygon([[-18, -5], [-18 - length, 0], [-18, 5]], "#ff9800");
+                fillPolygon([[-18, -3], [-18 - length / 2, 0], [-18, 3]], "#ffeb3b");
+            }
+            fillPolygon(SHIP.hull, "#2f7bff", "#a9cbff");
+            fillPolygon([[-18, 0], [-6, -2], [8, 0], [-6, 2]], "#1748a8");   // 胴体の模様
+            fillEllipse(13, -1, 7, 3.5, "#d6f3ff");                          // 操縦席の窓
+            ctx.restore();
+        }
+
+        function drawAsteroid(a) {
+            ctx.save();
+            ctx.translate(a.x, a.y);
+            ctx.rotate(a.angle);
+            const r = a.radius;
+            fillPolygon(a.points, "#8d8d8d", "#c4c4c4");
+            fillEllipse(-r * 0.3, -r * 0.25, r * 0.24, r * 0.2, "#646464");   // クレーター
+            fillEllipse(r * 0.35, r * 0.1, r * 0.17, r * 0.15, "#646464");
+            fillEllipse(-r * 0.1, r * 0.42, r * 0.13, r * 0.11, "#646464");
+            ctx.restore();
+        }
+
+        function drawExplosion() {
+            const burst = (outer, inner) => Array.from({ length: 24 }, (_, i) => {
+                const t = i / 24 * Math.PI * 2, d = i % 2 ? inner : outer;
+                return [Math.cos(t) * d, Math.sin(t) * d];
+            });
+            ctx.save();
+            ctx.translate(SHIP.x, spaceshipY);
+            fillPolygon(burst(38, 22), "#ff5722");
+            fillPolygon(burst(26, 14), "#ffc107");
+            fillPolygon(burst(13, 7), "#ffffff");
+            ctx.restore();
+        }
+
+        function drawGame() {
+            ctx.fillStyle = "#0b1026";
+            ctx.fillRect(0, 0, SIZE, SIZE);
+            ctx.fillStyle = "#ffffff";
+            STARS.forEach(s => ctx.fillRect(s.x, s.y, s.size, s.size));
+
+            drawSpaceship();
+            asteroids.forEach(drawAsteroid);
+
+            if (state === "over") {
+                drawExplosion();
+                ctx.fillStyle = "white";
+                ctx.textAlign = "center";
+                ctx.font = "bold 36px sans-serif";
+                ctx.fillText("ゲームオーバー", SIZE / 2, SIZE / 2 - 10);
+                ctx.font = "24px sans-serif";
+                ctx.fillText(score.toFixed(1) + " 秒", SIZE / 2, SIZE / 2 + 30);
+            }
+        }
+    </script>
+</body>
+</html>
