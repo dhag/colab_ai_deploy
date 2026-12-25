@@ -17,4 +17,6 @@
 - [ai_14_01_01 Transformerで感情を4分類する](ai_14_01_01/readme.md)
 - [ai_14_02_01 Vision Transformerで画像を分類する](ai_14_02_01/readme.md)
 - [ai_14_04_02 「文の続きを書くAI」と「会話AI」をくらべる](ai_14_04_02/readme.md)
+- [ai_14_04_06 会話AIに書類を読ませる](ai_14_04_06/readme.md)
+- [ai_14_04_07 書類を検索して答えるAI](ai_14_04_07/readme.md)
 - [ai_14_05_01 LoRAで会話AIを追加学習](ai_14_05_01/readme.md)
