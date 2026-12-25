@@ -1,0 +1,11 @@
+{
+ "tokenizer_class": "PreTrainedTokenizerFast",
+ "bos_token": "<s>",
+ "eos_token": "</s>",
+ "unk_token": "<unk>",
+ "pad_token": "[PAD]",
+ "cls_token": "[CLS]",
+ "sep_token": "[SEP]",
+ "mask_token": "[MASK]",
+ "clean_up_tokenization_spaces": false
+}
