@@ -7,7 +7,7 @@
 - [ai_09_02 CNNで手書き数字を分類する（MNIST）](ai_09_02/readme.md)
 - [ai_10_01 LSTMの基本（エクセルのデータから）](ai_10_01/readme.md)
 - [ai_10_02_01 LSTMで株価の動きを予測する（エクセルのデータから）](ai_10_02_01/readme.md)
-- [ai_11_01 GANの学習とネットワーク構造](ai_11_01/readme.md)
+- [ai_11_01_01 GANの学習とネットワーク構造](ai_11_01_01/readme.md)
 - [ai_12_03_02B Style-Bert-VITS2による音声合成](ai_12_03_02B/readme.md)
 - [ai_12_03_03 Unityでリップシンクを再生する](ai_12_03_03/readme.md)
 - [ai_12_04_00 APIキーの取得方法](ai_12_04_00/readme.md)
