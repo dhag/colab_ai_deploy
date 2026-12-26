@@ -12,7 +12,7 @@
 - [ai_12_03_03 Unityでリップシンクを再生する](ai_12_03_03/readme.md)
 - [ai_12_04_00 APIキーの取得方法](ai_12_04_00/readme.md)
 - [ai_12_05_00 プロンプトエンジニアリングと人工知能によるプログラミング](ai_12_05_00/readme.md)
-- [ai_12_99_01 Pix2Textで数式画像を認識する](ai_12_99_01/readme.md)
+- [ai_12_99_01 数式画像を認識する（Pix2Text・PaddleOCR-VL）](ai_12_99_01/readme.md)
 - [ai_12_99_03 顔の登録と照合を試す](ai_12_99_03/readme.md)
 - [ai_13_03 LoRAを学習する](ai_13_03/readme.md)
 - [ai_14_01_01 Transformerで感情を4分類する](ai_14_01_01/readme.md)
