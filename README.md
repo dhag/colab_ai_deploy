@@ -10,4 +10,4 @@ https://github.com/dhag/colab_ai_deploy/
 https://docs.google.com/spreadsheets/d/1bCx1dTrFsBujJ5ctZeZ5Aubh5rPAnEHlWHmRuZ9ELzU/edit?gid=0#gid=0
 
 中間作業用（出力結果付き。教員側の教材としても使えるが、ちょいちょい変わるしエラーが張り付いたままだったりなので安定保証はしないよ）
-https://github.com/dhag/colab_sandbox
+https://github.com/dhag/colab_ai_sandbox
