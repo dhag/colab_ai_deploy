@@ -10,6 +10,7 @@
 - [ai_11_01_01 GANの学習とネットワーク構造](ai_11_01_01/readme.md)
 - [ai_12_03_02B Style-Bert-VITS2による音声合成](ai_12_03_02B/readme.md)
 - [ai_12_03_03 Unityでリップシンクを再生する](ai_12_03_03/readme.md)
+- [ai_12_03_04 GPT-SoVITSで声をまねる](ai_12_03_04/readme.md)
 - [ai_12_04_00 APIキーの取得方法](ai_12_04_00/readme.md)
 - [ai_12_06_01 プロンプトエンジニアリングと人工知能によるプログラミング](ai_12_06_01/readme.md)
 - [ai_12_99_01 数式画像を認識する（Pix2Text・PaddleOCR-VL）](ai_12_99_01/readme.md)
